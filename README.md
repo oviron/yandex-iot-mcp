@@ -32,6 +32,10 @@ change how the home is set up. These tools use the API of the
 [yandex.ru/iot](https://yandex.ru/iot) page and need an
 [account login](#account-login-optional) in addition to the OAuth token.
 
+They exist only in this fork: the original package uses the official API alone
+and does not accept an account login ([why](CONTRIBUTING.md#scope)), so
+installing it from PyPI does not give you these tools.
+
 | Tool | Description |
 | --- | --- |
 | `get_scenario` | A scenario in full: triggers, steps, settings, schedule in local time |
@@ -68,8 +72,8 @@ saving time it moves by an hour when the clocks change.
 Only the tools of the web API need it; without it everything else works.
 
 ```bash
-uvx yandex-iot-mcp login            # QR code in the terminal; --png FILE for an image
-uvx yandex-iot-mcp status
+uvx --from git+https://github.com/oviron/yandex-iot-mcp@oviron yandex-iot-mcp login   # QR code in the terminal; --png FILE for an image
+uvx --from git+https://github.com/oviron/yandex-iot-mcp@oviron yandex-iot-mcp status
 ```
 
 Scan the code with the Yandex app and confirm.
