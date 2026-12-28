@@ -22,6 +22,7 @@ inspect and control devices connected to Yandex Smart Home / Alice.
 | `group_action` | Any capability action for a whole group (brightness, curtains open…) |
 | `power_cycle` | Off → wait N seconds → on. Hard-reset gear plugged into a smart socket |
 | `device_action` | Any capability action (range, mode, toggle, color_setting…) |
+| `devices_action` | One capability action for several devices in a single request |
 | `list_scenarios` / `run_scenario` | Inspect and trigger scenarios |
 
 ## Getting an OAuth token
