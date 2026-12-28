@@ -2017,7 +2017,7 @@ wheels = [
 
 [[package]]
 name = "yandex-iot-mcp"
-version = "0.2.2"
+version = "0.2.2+oviron.1"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
