@@ -25,13 +25,38 @@ inspect and control devices connected to Yandex Smart Home / Alice.
 | `devices_action` | One capability action for several devices in a single request |
 | `list_scenarios` / `run_scenario` | Inspect and trigger scenarios |
 
-## Scope
+### Tools of the web API
 
-This server uses only the [official Smart Home API](https://yandex.ru/dev/dialogs/smart-home/doc/en/concepts/platform-protocol)
-and an OAuth token limited to the smart home (`iot:view`, `iot:control`).
-It never asks for a password, session cookies or an x-token, which open the
-whole Yandex account. Features that need Yandex's undocumented web API are out
-of scope; see [CONTRIBUTING.md](CONTRIBUTING.md).
+The official API can only list and run scenarios, knows no alarms and cannot
+change how the home is set up. These tools use the API of the
+[yandex.ru/iot](https://yandex.ru/iot) page and need an
+[account login](#account-login-optional) in addition to the OAuth token.
+
+They exist only in this fork: the original package uses the official API alone
+and does not accept an account login ([why](CONTRIBUTING.md#scope)), so
+installing it from PyPI does not give you these tools.
+
+| Tool | Description |
+| --- | --- |
+| `get_scenario` | A scenario in full: triggers, steps, settings, schedule in local time |
+| `set_scenario_schedule` | Change the time and the weekdays, or add one more schedule; everything else in the scenario stays |
+| `reschedule_scenario_once` | Move the nearest planned launch ("today at 10 instead of 9"); any edit of the scenario before the old time brings the old launch back |
+| `remove_scenario_date_trigger` | Remove what `reschedule_scenario_once` added, after the time it gives as `cleanup_after` |
+| `set_scenario_active` | Switch a scenario on or off |
+| `create_scenario` / `update_scenario` / `delete_scenario` | Edit scenarios; `dry_run` only validates |
+| `list_scenario_launches` / `cancel_scenario_launch` | The nearest planned launch of each scenario; an edit brings a cancelled one back |
+| `get_scenario_history` | Past launches and their details |
+| `list_alarms` / `create_alarm` / `update_alarm` / `delete_alarm` | Alarm clocks of Yandex Stations, weekly or for one date |
+| `get_device_configuration` | Home, room, hub, model and firmware of a device |
+| `rename_device` / `move_device` / `delete_device` | Name and room of a device; remove it from the home |
+| `list_rooms` / `create_room` / `update_room` / `delete_room` | Rooms and their homes, including empty rooms |
+| `create_group` / `update_group` / `delete_group` | Device groups |
+| `list_skills` / `refresh_skill_devices` / `disconnect_skill` | Connected integrations; look for new devices |
+
+Times are local. For scenarios, the time zone is the `timezone` argument, else
+the `YANDEX_IOT_TIMEZONE` variable (e.g. `Europe/Moscow`), else the zone of the
+computer. Yandex stores a weekly schedule in UTC, so in a zone with daylight
+saving time it moves by an hour when the clocks change.
 
 ## Getting an OAuth token
 
@@ -41,6 +66,29 @@ of scope; see [CONTRIBUTING.md](CONTRIBUTING.md).
 3. Open
    `https://oauth.yandex.ru/authorize?response_type=token&client_id=<CLIENT_ID>`
    in a browser, authorize, and copy `access_token` from the address bar.
+
+## Account login (optional)
+
+Only the tools of the web API need it; without it everything else works.
+
+```bash
+uvx --from git+https://github.com/oviron/yandex-iot-mcp@oviron yandex-iot-mcp login   # QR code in the terminal; --png FILE for an image
+uvx --from git+https://github.com/oviron/yandex-iot-mcp@oviron yandex-iot-mcp status
+```
+
+Scan the code with the Yandex app and confirm.
+
+> [!WARNING]
+> The login stores an **x-token, which gives access to your whole Yandex
+> account**, not only to the smart home. It is kept in
+> `~/.config/yandex-iot-mcp/account.json`, readable only by you (mode 0600);
+> set `YANDEX_IOT_ACCOUNT` to use another path. Do not copy, publish or
+> commit this file. To log out, delete it and end the session in the
+> [security settings](https://id.yandex.ru/security) of your Yandex ID.
+
+The web API is not documented by Yandex and may change without notice. The
+login follows [AlexxIT/YandexStation](https://github.com/AlexxIT/YandexStation)
+(MIT).
 
 ## Usage
 
