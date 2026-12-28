@@ -509,3 +509,67 @@ async def test_group_action_result_must_match_requested_instance():
             "temperature_k",
             "4500",
         )
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_devices_action_sends_one_request():
+    answer = _action_ok("dev-1")
+    answer["devices"] += _action_ok("dev-2")["devices"]
+    route = respx.post(f"{API}/devices/actions").mock(
+        return_value=Response(200, json=answer)
+    )
+    result = json.loads(
+        await server.devices_action(
+            ["dev-1", "dev-2", "dev-1"],
+            "devices.capabilities.on_off",
+            "on",
+            "false",
+        )
+    )
+    assert [r["device_id"] for r in result] == ["dev-1", "dev-2"]
+    assert route.call_count == 1
+    action = {
+        "type": "devices.capabilities.on_off",
+        "state": {"instance": "on", "value": False},
+    }
+    assert json.loads(route.calls[0].request.content) == {
+        "devices": [
+            {"id": "dev-1", "actions": [action]},
+            {"id": "dev-2", "actions": [action]},
+        ]
+    }
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_devices_action_reports_failed_and_missing_devices():
+    answer = _action_ok("dev-1")
+    failed = _action_error()["devices"][0]
+    answer["devices"].append({**failed, "id": "dev-2"})
+    respx.post(f"{API}/devices/actions").mock(
+        return_value=Response(200, json=answer)
+    )
+    with pytest.raises(server.YandexIotError, match="on 1 of 3") as error:
+        await server.devices_action(
+            ["dev-1", "dev-2", "dev-3"],
+            "devices.capabilities.on_off",
+            "on",
+            "true",
+        )
+    assert "DEVICE_UNREACHABLE" in str(error.value)
+    assert "dev-3" in str(error.value)
+    with pytest.raises(server.YandexIotError, match="empty"):
+        await server.devices_action([], "x", "on", "true")
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_devices_action_ignores_results_of_other_capabilities():
+    respx.post(f"{API}/devices/actions").mock(
+        return_value=Response(200, json=_action_ok("dev-1"))
+    )
+    with pytest.raises(server.YandexIotError, match="no result for this"):
+        await server.devices_action(
+            ["dev-1"], "devices.capabilities.range", "brightness", "50"
+        )

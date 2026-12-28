@@ -192,28 +192,10 @@ async def _device_action(
     return results
 
 
-async def _group_action(
-    group_id: str, capability_type: str, instance: str, value: Any
+def _results_of(
+    devices: list[dict], capability_type: str, instance: str
 ) -> list[dict]:
-    _check_id("group_id", group_id)
-    payload = await _request(
-        "POST",
-        f"/groups/{group_id}/actions",
-        {
-            "actions": [
-                {
-                    "type": capability_type,
-                    "state": {"instance": instance, "value": value},
-                }
-            ]
-        },
-    )
-    devices = payload.get("devices", [])
-    if not devices:
-        raise YandexIotError(
-            f"Group action not confirmed: no devices in the response "
-            f"for group {group_id}"
-        )
+    """One result per device, for this capability type and instance only."""
     results = []
     for device in devices:
         # Count only a result for the action that was sent: same
@@ -236,6 +218,32 @@ async def _group_action(
                 or (None if matching else "no result for this action"),
             }
         )
+    return results
+
+
+async def _group_action(
+    group_id: str, capability_type: str, instance: str, value: Any
+) -> list[dict]:
+    _check_id("group_id", group_id)
+    payload = await _request(
+        "POST",
+        f"/groups/{group_id}/actions",
+        {
+            "actions": [
+                {
+                    "type": capability_type,
+                    "state": {"instance": instance, "value": value},
+                }
+            ]
+        },
+    )
+    devices = payload.get("devices", [])
+    if not devices:
+        raise YandexIotError(
+            f"Group action not confirmed: no devices in the response "
+            f"for group {group_id}"
+        )
+    results = _results_of(devices, capability_type, instance)
     failed = [r for r in results if r["status"] != "DONE"]
     if failed:
         done = len(results) - len(failed)
@@ -468,6 +476,49 @@ async def device_action(
     except ValueError as exc:
         raise YandexIotError(f"value must be valid JSON: {exc}") from exc
     results = await _device_action(device_id, capability_type, instance, parsed)
+    return json.dumps(results, ensure_ascii=False)
+
+
+@mcp.tool(annotations=DESTRUCTIVE)
+async def devices_action(
+    device_ids: Annotated[
+        list[str], Field(description="UUIDs from list_devices")
+    ],
+    capability_type: str,
+    instance: str,
+    value: str,
+) -> str:
+    """Send one capability action to several devices in a single request.
+
+    For devices that are not in a group together; for a group use
+    group_action. capability_type, instance, value: as in device_action.
+    """
+    try:
+        parsed = json.loads(value)
+    except ValueError as exc:
+        raise YandexIotError(f"value must be valid JSON: {exc}") from exc
+    ids = [_check_id("device_id", i) for i in dict.fromkeys(device_ids)]
+    if not ids:
+        raise YandexIotError("device_ids is empty")
+    action = {
+        "type": capability_type,
+        "state": {"instance": instance, "value": parsed},
+    }
+    payload = await _request(
+        "POST",
+        "/devices/actions",
+        {"devices": [{"id": i, "actions": [action]} for i in ids]},
+    )
+    devices = {d.get("id"): d for d in payload.get("devices", [])}
+    results = _results_of(
+        [devices.get(i, {"id": i}) for i in ids], capability_type, instance
+    )
+    failed = [r for r in results if r["status"] != "DONE"]
+    if failed:
+        raise YandexIotError(
+            f"Action completed on {len(ids) - len(failed)} of {len(ids)} "
+            f"devices; failed: {json.dumps(failed, ensure_ascii=False)}"
+        )
     return json.dumps(results, ensure_ascii=False)
 
 
