@@ -25,6 +25,14 @@ inspect and control devices connected to Yandex Smart Home / Alice.
 | `devices_action` | One capability action for several devices in a single request |
 | `list_scenarios` / `run_scenario` | Inspect and trigger scenarios |
 
+## Scope
+
+This server uses only the [official Smart Home API](https://yandex.ru/dev/dialogs/smart-home/doc/en/concepts/platform-protocol)
+and an OAuth token limited to the smart home (`iot:view`, `iot:control`).
+It never asks for a password, session cookies or an x-token, which open the
+whole Yandex account. Features that need Yandex's undocumented web API are out
+of scope; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Getting an OAuth token
 
 1. Create an app at [oauth.yandex.ru](https://oauth.yandex.ru): platform
